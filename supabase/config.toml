@@ -386,8 +386,15 @@ inspector_port = 8083
 # The Deno major version to use.
 deno_version = 2
 
-# [edge_runtime.secrets]
-# secret_key = "env(SECRET_VALUE)"
+# Local-only values; production secrets are set with `supabase secrets set`.
+[edge_runtime.secrets]
+REMINDER_SENDER_SECRET = "local-reminder-sender-secret"
+MAILPIT_URL = "http://inbucket:8025"
+APP_URL = "http://localhost:4173"
+
+# pg_cron calls it with a shared secret instead of a user JWT.
+[functions.send-notifications]
+verify_jwt = false
 
 [analytics]
 enabled = true
