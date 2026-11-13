@@ -3,6 +3,7 @@ import { PageHeader } from '@/components/page-header'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ChangePasswordForm } from '@/features/auth/components/change-password-form'
 import { NotificationTimerForm } from '@/features/profile/components/notification-timer-form'
+import { ReminderToggle } from '@/features/profile/components/reminder-toggle'
 import { useProfile } from '@/features/profile/use-profile'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 
@@ -13,14 +14,14 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" description="Reminder lead time and password." />
+      <PageHeader title="Settings" description="Reminder emails and password." />
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Notifications</CardTitle>
             <CardDescription>
-              How many minutes before a task starts you get an email reminder.
+              Whether you get an email reminder before a task, and how many minutes ahead.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -30,7 +31,12 @@ export default function SettingsPage() {
               </output>
             )}
             {profile.isError && <FormAlert>We could not load your settings.</FormAlert>}
-            {profile.data && <NotificationTimerForm profile={profile.data} />}
+            {profile.data && (
+              <div className="grid gap-6">
+                <ReminderToggle profile={profile.data} />
+                <NotificationTimerForm profile={profile.data} />
+              </div>
+            )}
           </CardContent>
         </Card>
 
