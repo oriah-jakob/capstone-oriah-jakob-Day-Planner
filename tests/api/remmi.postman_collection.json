@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Remmi API tests",
-    "description": "API-01 (create account), API-02 (update profile), API-03 (create task) and the family permission checks. Run against the local Supabase stack with `npm run preview` serving the app. The same assertions run in CI from the Playwright specs in tests/api/.",
+    "description": "API-01 (create account), API-02 (update profile), API-03 (create task), reminder scheduling and the family permission checks. Run against the local Supabase stack with `npm run preview` serving the app. The same assertions run in CI from the Playwright specs in tests/api/.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -11,7 +11,8 @@
     { "key": "accessToken", "value": "" },
     { "key": "otherAccessToken", "value": "" },
     { "key": "userId", "value": "" },
-    { "key": "otherUserId", "value": "" }
+    { "key": "otherUserId", "value": "" },
+    { "key": "reminderTaskId", "value": "" }
   ],
   "item": [
     {
@@ -516,6 +517,236 @@
               { "key": "Prefer", "value": "return=representation" }
             ],
             "url": "{{supabaseUrl}}/rest/v1/tasks?select=id&owner_user_id=eq.{{userId}}"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Reminders (FR-20, F6-01, F6-02)",
+      "item": [
+        {
+          "name": "Set a 15 minute lead time in Toronto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('profile updated (200)', () => pm.response.to.have.status(200))"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "apikey", "value": "{{anonKey}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Prefer", "value": "return=representation" }
+            ],
+            "url": "{{supabaseUrl}}/rest/v1/profiles?id=eq.{{userId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notification_timer_minutes\": 15,\n  \"timezone\": \"America/Toronto\",\n  \"notifications_enabled\": true\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create an upcoming task",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('task stored (201)', () => pm.response.to.have.status(201))",
+                  "pm.collectionVariables.set('reminderTaskId', pm.response.json()[0].id)"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "apikey", "value": "{{anonKey}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Prefer", "value": "return=representation" }
+            ],
+            "url": "{{supabaseUrl}}/rest/v1/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"task_type_id\": 1,\n  \"title\": \"Dentist\",\n  \"task_date\": \"2027-06-15\",\n  \"start_time\": \"09:00\",\n  \"end_time\": \"10:00\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reminder is due 15 minutes before the start",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const [row] = pm.response.json()",
+                  "pm.test('one pending reminder', () => pm.expect(row.status).to.eql('pending'))",
+                  "pm.test('8:45 EDT is 12:45 UTC', () => {",
+                  "  pm.expect(Date.parse(row.scheduled_send_at)).to.eql(Date.parse('2027-06-15T12:45:00Z'))",
+                  "})"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "apikey", "value": "{{anonKey}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Prefer", "value": "return=representation" }
+            ],
+            "url": "{{supabaseUrl}}/rest/v1/notification_queue?task_id=eq.{{reminderTaskId}}&select=status,scheduled_send_at"
+          },
+          "response": []
+        },
+        {
+          "name": "A user cannot mark a reminder sent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('refused (403)', () => pm.response.to.have.status(403))"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "apikey", "value": "{{anonKey}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Prefer", "value": "return=representation" }
+            ],
+            "url": "{{supabaseUrl}}/rest/v1/notification_queue?task_id=eq.{{reminderTaskId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"sent\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Turn reminders off",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('profile updated (200)', () => pm.response.to.have.status(200))",
+                  "pm.test('saved as off', () => pm.expect(pm.response.json()[0].notifications_enabled).to.eql(false))"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "apikey", "value": "{{anonKey}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Prefer", "value": "return=representation" }
+            ],
+            "url": "{{supabaseUrl}}/rest/v1/profiles?id=eq.{{userId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notifications_enabled\": false\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "The pending reminder is cancelled",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('cancelled (F6-02)', () => pm.expect(pm.response.json()[0].status).to.eql('cancelled'))"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "apikey", "value": "{{anonKey}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Prefer", "value": "return=representation" }
+            ],
+            "url": "{{supabaseUrl}}/rest/v1/notification_queue?task_id=eq.{{reminderTaskId}}&select=status,scheduled_send_at"
+          },
+          "response": []
+        },
+        {
+          "name": "Turn reminders back on",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('profile updated (200)', () => pm.response.to.have.status(200))"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "apikey", "value": "{{anonKey}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Prefer", "value": "return=representation" }
+            ],
+            "url": "{{supabaseUrl}}/rest/v1/profiles?id=eq.{{userId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notifications_enabled\": true\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "The reminder is pending again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('pending', () => pm.expect(pm.response.json()[0].status).to.eql('pending'))"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "apikey", "value": "{{anonKey}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Prefer", "value": "return=representation" }
+            ],
+            "url": "{{supabaseUrl}}/rest/v1/notification_queue?task_id=eq.{{reminderTaskId}}&select=status,scheduled_send_at"
           },
           "response": []
         }
