@@ -1,6 +1,6 @@
 import { loginSchema } from '../../src/lib/validation/auth.ts'
 import { recordAuditEvent } from '../_lib/audit.ts'
-import { defineHandler, INVALID_CREDENTIALS } from '../_lib/handler.ts'
+import { defineHandler, INVALID_CREDENTIALS, rejectAuthOutage } from '../_lib/handler.ts'
 import { assertMethod, HttpError, readJsonBody, sendJson } from '../_lib/http.ts'
 import { buildSessionPayload } from '../_lib/profile.ts'
 import { setRefreshCookie } from '../_lib/session.ts'
@@ -23,6 +23,7 @@ export default defineHandler('auth/login', async (req, res) => {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password })
 
   if (error || !data.session) {
+    await rejectAuthOutage(error, 'auth/login')
     await recordAuditEvent({
       event: 'login_failure',
       severity: 'warn',

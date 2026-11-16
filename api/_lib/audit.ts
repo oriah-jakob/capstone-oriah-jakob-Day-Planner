@@ -21,6 +21,7 @@ export type AuditEvent =
   | 'password_reset_failure'
   | 'password_change_success'
   | 'password_change_failure'
+  | 'auth_unavailable'
   | 'unhandled_error'
 
 export type AuditSeverity = 'info' | 'warn' | 'error'

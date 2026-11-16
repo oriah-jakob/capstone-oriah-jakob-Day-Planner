@@ -1,6 +1,6 @@
 import { forgotPasswordSchema } from '../../src/lib/validation/auth.ts'
 import { recordAuditEvent } from '../_lib/audit.ts'
-import { defineHandler } from '../_lib/handler.ts'
+import { defineHandler, rejectAuthOutage } from '../_lib/handler.ts'
 import { getServerEnv } from '../_lib/env.ts'
 import { assertMethod, readJsonBody, sendJson } from '../_lib/http.ts'
 import { createAnonClient } from '../_lib/supabase.ts'
@@ -34,6 +34,8 @@ export default defineHandler('auth/request-password-reset', async (req, res) => 
     redirectTo: `${appUrl.replace(/\/$/, '')}/reset-password`,
   })
 
+  // An outage says nothing about whether the account exists, so it can be reported.
+  await rejectAuthOutage(error, 'auth/request-password-reset')
   await recordAuditEvent({
     event: 'password_reset_request',
     severity: error ? 'warn' : 'info',

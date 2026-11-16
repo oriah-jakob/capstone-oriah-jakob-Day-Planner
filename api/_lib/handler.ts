@@ -1,3 +1,4 @@
+import { isAuthApiError, isAuthError, isAuthRetryableFetchError } from '@supabase/supabase-js'
 import type { ZodError } from 'zod'
 
 import { recordAuditEvent } from './audit.ts'
@@ -20,6 +21,28 @@ export const GENERIC_ERROR = 'Something went wrong. Please try again.'
  * the two apart turns the login form into an account enumeration oracle.
  */
 export const INVALID_CREDENTIALS = 'Email address or password is incorrect.'
+
+export const AUTH_UNAVAILABLE =
+  'Sign-in is not available right now. Please try again in a few minutes.'
+
+/** True when Supabase Auth could not answer, as opposed to refusing the request. */
+export function isAuthOutage(error: unknown): boolean {
+  if (isAuthRetryableFetchError(error)) return true
+  if (isAuthApiError(error)) return error.status >= 500
+  return isAuthError(error) && error.name === 'AuthUnknownError'
+}
+
+/** An outage must not pass for a wrong password or an expired session, or clear the cookie. */
+export async function rejectAuthOutage(error: unknown, routeName: string): Promise<void> {
+  if (!isAuthOutage(error)) return
+  console.error(`[${routeName}] auth service unavailable:`, error)
+  await recordAuditEvent({
+    event: 'auth_unavailable',
+    severity: 'error',
+    description: `Auth service unavailable in ${routeName}`,
+  })
+  throw new HttpError(503, AUTH_UNAVAILABLE)
+}
 
 export type ValidationErrors = Record<string, string>
 

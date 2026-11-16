@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { passwordSchema } from '../../src/lib/validation/auth.ts'
 import { recordAuditEvent } from '../_lib/audit.ts'
-import { defineHandler, sendValidationError } from '../_lib/handler.ts'
+import { defineHandler, rejectAuthOutage, sendValidationError } from '../_lib/handler.ts'
 import { assertMethod, HttpError, readJsonBody, sendJson } from '../_lib/http.ts'
 import { clearRefreshCookie } from '../_lib/session.ts'
 import { createAnonClient } from '../_lib/supabase.ts'
@@ -42,6 +42,7 @@ export default defineHandler('auth/reset-password', async (req, res) => {
   })
 
   if (sessionError || !sessionData.session) {
+    await rejectAuthOutage(sessionError, 'auth/reset-password')
     await recordAuditEvent({
       event: 'password_reset_failure',
       severity: 'warn',
@@ -54,6 +55,7 @@ export default defineHandler('auth/reset-password', async (req, res) => {
   const { error: updateError } = await supabase.auth.updateUser({ password })
 
   if (updateError) {
+    await rejectAuthOutage(updateError, 'auth/reset-password')
     await recordAuditEvent({
       event: 'password_reset_failure',
       severity: 'warn',
