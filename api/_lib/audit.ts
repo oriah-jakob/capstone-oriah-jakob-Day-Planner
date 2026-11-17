@@ -18,6 +18,7 @@ export type AuditEvent =
   | 'logout'
   | 'session_refresh_failure'
   | 'password_reset_request'
+  | 'password_reset_rate_limited'
   | 'password_reset_success'
   | 'password_reset_failure'
   | 'password_change_success'
