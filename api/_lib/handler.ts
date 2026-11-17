@@ -22,6 +22,9 @@ export const GENERIC_ERROR = 'Something went wrong. Please try again.'
  */
 export const INVALID_CREDENTIALS = 'Email address or password is incorrect.'
 
+export const TOO_MANY_ATTEMPTS =
+  'Too many failed sign-in attempts. Please wait 15 minutes and try again.'
+
 export const AUTH_UNAVAILABLE =
   'Sign-in is not available right now. Please try again in a few minutes.'
 

@@ -14,6 +14,7 @@ export type AuditEvent =
   | 'register_failure'
   | 'login_success'
   | 'login_failure'
+  | 'login_rate_limited'
   | 'logout'
   | 'session_refresh_failure'
   | 'password_reset_request'
