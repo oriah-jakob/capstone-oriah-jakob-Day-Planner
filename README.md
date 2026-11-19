@@ -140,6 +140,27 @@ Changing a password from Settings posts to `api/auth/change-password`, which con
 current password and then updates it on the session that made the request. That session
 stays signed in while Supabase revokes every other one.
 
+Five failed sign-ins for one email address within 15 minutes lock that address until the
+window has passed, even against the right password. The count is kept per address whether or
+not an account exists, so the lock gives nothing away, and a successful sign-in clears it.
+Password reset emails are limited to three an hour per address, with the same answer every
+time. `auth_rate_limits` stores a SHA-256 of the address rather than the address itself, only
+the service role can touch it, and a nightly cron job clears rows older than a day. If the
+table cannot be reached the limiter lets the request through rather than locking everyone
+out.
+
+When Supabase Auth itself is down, the endpoints answer 503 with "Sign-in is not available
+right now" instead of treating the failure as a wrong password or an expired session. In
+particular the refresh cookie is kept, so an outage does not sign everyone out.
+
+### Content security policy
+
+`vercel.json` sends a CSP with the other security headers: scripts only from the site
+itself, no plugins, no framing, and network requests only to the site and Supabase. Styles
+allow `'unsafe-inline'` because the dialog's scroll lock injects a style element. The preview
+server sends the same policy, adding the local Supabase URL, so the whole end-to-end suite
+runs under it and `tests/e2e/csp.spec.ts` fails on any violation.
+
 ### How the timeline reads tasks
 
 Tasks are read and written straight from the browser through PostgREST; row level
@@ -215,7 +236,9 @@ carries an explicit `.ts` extension.
 `npm test` runs unit tests; `npm run test:e2e` builds the app and drives it in Chromium.
 Every end-to-end spec is named after the test case IDs in the project proposal so results
 map straight onto the test plan. Accessibility checks run inside the Playwright suite via
-axe-core, covering WCAG 2.1 A/AA.
+axe-core, covering WCAG 2.1 A/AA. `a02-text-resize.spec.ts` covers A-02: each page at 200%
+text size and at 640px wide (200% browser zoom on a 1280px screen) must not scroll sideways,
+and a task can still be created.
 
 The API test cases (API-01 to API-03), the reminder scheduling checks and the family permission checks live in `tests/api/` and run in the same Playwright
 command, using its request API against the `/api` endpoints and Supabase PostgREST.
