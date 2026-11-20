@@ -9,6 +9,7 @@ import { RedirectIfAuthenticated } from '@/features/auth/redirect-if-authenticat
 import { RequireAuth } from '@/features/auth/require-auth'
 import DashboardPage from '@/routes/dashboard-page'
 import LoginPage from '@/routes/login-page'
+import NotFoundPage from '@/routes/not-found-page'
 
 /** NFR-13: the two entry pages ship in the main bundle; every other page loads on first visit. */
 const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({
@@ -58,7 +59,7 @@ export const router = createBrowserRouter([
                 lazy: page(() => import('@/routes/member-timeline-page')),
               },
               { path: 'settings', lazy: page(() => import('@/routes/settings-page')) },
-              { path: '*', lazy: page(() => import('@/routes/not-found-page')) },
+              { path: '*', Component: NotFoundPage },
             ],
           },
         ],
