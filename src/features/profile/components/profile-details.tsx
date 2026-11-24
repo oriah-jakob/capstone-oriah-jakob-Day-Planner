@@ -22,7 +22,7 @@ function Detail({ term, value, help }: DetailProps) {
 /** FR-6.1: name, email address, and notification timer, read-only. */
 export function ProfileDetails({ profile }: { profile: Profile }) {
   return (
-    <dl className="grid gap-4 sm:grid-cols-2">
+    <dl className="grid gap-4 @sm:grid-cols-2">
       <Detail
         term="Display name"
         value={`${profile.first_name} ${profile.last_name}`}
