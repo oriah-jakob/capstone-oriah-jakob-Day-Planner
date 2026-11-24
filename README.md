@@ -253,6 +253,20 @@ The design tokens in `src/index.css` are contrast-checked by
 breaks the build rather than slipping through to an audit later. The check also covers the
 90% hover state of primary buttons.
 
+### Performance (NFR-13)
+
+`nfr13-performance.spec.ts` seeds a day with 40 tasks and loads it on a simulated 20 Mbps line
+with 40 ms latency and a CPU slowed to half speed. It times navigation start to the 40th task
+on screen, checked every frame inside the page, and fails above 1.5 seconds. Locally it takes
+about 540 ms. Pages other than login and the dashboard load on first visit, so the timeline
+never waits for code it does not use.
+
+The timeline and My Tasks queries both filter by owner and use the
+`(owner_user_id, task_date, start_time)` index; with 100,000 tasks in the table and row level
+security applied they run in well under a millisecond. `lighthouse.yml` runs Lighthouse CI
+on the public pages with the budgets in `lighthouserc.json` (performance at least 90,
+accessibility at least 95, LCP under 3 seconds on Lighthouse's throttled mobile profile).
+
 ## Deployment
 
 The app runs on Vercel and talks to a hosted Supabase project. Both fit the free tiers.
