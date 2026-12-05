@@ -77,67 +77,70 @@ export default function ProfilePage() {
       )}
 
       {profile.data && (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <Card>
-            <CardHeader className="flex items-center gap-4">
-              <span
-                aria-hidden="true"
-                className="grid size-14 shrink-0 place-items-center rounded-full bg-primary text-lg font-semibold text-primary-foreground"
-              >
-                {initials(profile.data.first_name, profile.data.last_name)}
-              </span>
-              <div className="grid gap-1.5">
-                <h2 className="text-xl leading-none font-semibold">
-                  {profile.data.first_name} {profile.data.last_name}
-                </h2>
-                <Badge variant="secondary">{accountTypeLabel(profile.data.account_type)}</Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="grid gap-4">
-              {saved && !editing && <FormAlert variant="success">Profile updated.</FormAlert>}
-              {editing ? (
-                <ProfileForm
-                  profile={profile.data}
-                  onCancel={() => stopEditing(false)}
-                  onSaved={() => stopEditing(true)}
-                />
-              ) : (
-                <ProfileDetails profile={profile.data} />
-              )}
-            </CardContent>
-          </Card>
+        // Container widths are in rem, so at 200% text the cards stack instead of overflowing (A-02).
+        <div className="@container">
+          <div className="grid items-start gap-6 wrap-anywhere @2xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <Card className="@container">
+              <CardHeader className="flex flex-wrap items-center gap-4">
+                <span
+                  aria-hidden="true"
+                  className="grid size-14 shrink-0 place-items-center rounded-full bg-primary text-lg font-semibold text-primary-foreground"
+                >
+                  {initials(profile.data.first_name, profile.data.last_name)}
+                </span>
+                <div className="grid min-w-0 gap-1.5">
+                  <h2 className="text-xl leading-none font-semibold">
+                    {profile.data.first_name} {profile.data.last_name}
+                  </h2>
+                  <Badge variant="secondary">{accountTypeLabel(profile.data.account_type)}</Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="grid gap-4">
+                {saved && !editing && <FormAlert variant="success">Profile updated.</FormAlert>}
+                {editing ? (
+                  <ProfileForm
+                    profile={profile.data}
+                    onCancel={() => stopEditing(false)}
+                    onSaved={() => stopEditing(true)}
+                  />
+                ) : (
+                  <ProfileDetails profile={profile.data} />
+                )}
+              </CardContent>
+            </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Account overview</CardTitle>
-              <CardDescription>Where the rest of your account is managed.</CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-3 text-sm">
-              <p>
-                <span className="font-medium">Reminders and password</span>
-                <br />
-                <span className="text-muted-foreground">
-                  Set your reminder lead time or change your password in{' '}
-                </span>
-                <Link to="/settings" className="text-primary underline underline-offset-2">
-                  Settings
-                </Link>
-                .
-              </p>
-              <p>
-                <span className="font-medium">Family sharing</span>
-                <br />
-                <span className="text-muted-foreground">
-                  Linked family members can view your timeline but never change it. Manage links
-                  in{' '}
-                </span>
-                <Link to="/family" className="text-primary underline underline-offset-2">
-                  Family Access
-                </Link>
-                .
-              </p>
-            </CardContent>
-          </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Account overview</CardTitle>
+                <CardDescription>Where the rest of your account is managed.</CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-3 text-sm">
+                <p>
+                  <span className="font-medium">Reminders and password</span>
+                  <br />
+                  <span className="text-muted-foreground">
+                    Set your reminder lead time or change your password in{' '}
+                  </span>
+                  <Link to="/settings" className="text-primary underline underline-offset-2">
+                    Settings
+                  </Link>
+                  .
+                </p>
+                <p>
+                  <span className="font-medium">Family sharing</span>
+                  <br />
+                  <span className="text-muted-foreground">
+                    Linked family members can view your timeline but never change it. Manage links
+                    in{' '}
+                  </span>
+                  <Link to="/family" className="text-primary underline underline-offset-2">
+                    Family Access
+                  </Link>
+                  .
+                </p>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       )}
     </>

@@ -6,8 +6,13 @@ import { useAuth } from '@/features/auth/use-auth'
 export function RedirectIfAuthenticated() {
   const { status } = useAuth()
 
-  if (status === 'loading') return null
   if (status === 'authenticated') return <Navigate to="/" replace />
 
-  return <Outlet />
+  // The form holds its space, hidden, while the session check runs, so nothing jumps when it shows.
+  const checking = status === 'loading'
+  return (
+    <div inert={checking} className={checking ? 'invisible' : undefined}>
+      <Outlet />
+    </div>
+  )
 }
