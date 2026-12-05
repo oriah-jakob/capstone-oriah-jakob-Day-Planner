@@ -140,6 +140,27 @@ Changing a password from Settings posts to `api/auth/change-password`, which con
 current password and then updates it on the session that made the request. That session
 stays signed in while Supabase revokes every other one.
 
+Five failed sign-ins for one email address within 15 minutes lock that address until the
+window has passed, even against the right password. The count is kept per address whether or
+not an account exists, so the lock gives nothing away, and a successful sign-in clears it.
+Password reset emails are limited to three an hour per address, with the same answer every
+time. `auth_rate_limits` stores a SHA-256 of the address rather than the address itself, only
+the service role can touch it, and a nightly cron job clears rows older than a day. If the
+table cannot be reached the limiter lets the request through rather than locking everyone
+out.
+
+When Supabase Auth itself is down, the endpoints answer 503 with "Sign-in is not available
+right now" instead of treating the failure as a wrong password or an expired session. In
+particular the refresh cookie is kept, so an outage does not sign everyone out.
+
+### Content security policy
+
+`vercel.json` sends a CSP with the other security headers: scripts only from the site
+itself, no plugins, no framing, and network requests only to the site and Supabase. Styles
+allow `'unsafe-inline'` because the dialog's scroll lock injects a style element. The preview
+server sends the same policy, adding the local Supabase URL, so the whole end-to-end suite
+runs under it and `tests/e2e/csp.spec.ts` fails on any violation.
+
 ### How the timeline reads tasks
 
 Tasks are read and written straight from the browser through PostgREST; row level
@@ -183,6 +204,26 @@ status happens on the returned rows, with ties falling back to date and time. Th
 live in the URL, so a reload or a shared link shows the same list, and typing is debounced
 by 300 ms so a word becomes one request rather than one per letter.
 
+### How reminder emails are sent
+
+Each task has at most one row in `notification_queue`. Triggers on `tasks` and `profiles`
+keep it in step: the reminder is due the owner's lead time before the task starts, worked
+out in the time zone stored on their profile, so a reminder across a daylight saving change
+still lands at the right moment. Completing a task, or switching reminders off in Settings,
+cancels its reminder; reopening the task or switching them back on schedules it again. A
+task that has already started gets none.
+
+Supabase Cron checks the queue every minute and only calls the `send-notifications` Edge
+Function when something is due. The function claims due rows with `FOR UPDATE SKIP LOCKED`,
+so two runs never send the same reminder, emails each one through Resend, and records the
+result; a failed send is retried twice before it is marked failed. The function is not
+behind a user login. pg_cron calls it with a shared secret kept in Supabase Vault, and the
+database functions it uses can only be run by the service role.
+
+Locally there is no Resend key, so the function sends to the Mailpit inbox that comes with
+the Supabase stack (http://127.0.0.1:54324). `supabase/seed.sql` gives the local cron job its
+URL and secret.
+
 ### Serving the API locally
 
 Because Vite does not run Vercel functions, `plugins/api-routes.ts` mounts the same
@@ -195,10 +236,14 @@ carries an explicit `.ts` extension.
 `npm test` runs unit tests; `npm run test:e2e` builds the app and drives it in Chromium.
 Every end-to-end spec is named after the test case IDs in the project proposal so results
 map straight onto the test plan. Accessibility checks run inside the Playwright suite via
-axe-core, covering WCAG 2.1 A/AA.
+axe-core, covering WCAG 2.1 A/AA. `a02-text-resize.spec.ts` covers A-02: each page at 200%
+text size and at 640px wide (200% browser zoom on a 1280px screen) must not scroll sideways,
+and a task can still be created.
 
-The API test cases (API-01 to API-03) and the family permission checks live in `tests/api/` and run in the same Playwright
-command, using its request API against the `/api` endpoints and Supabase PostgREST. The
+The API test cases (API-01 to API-03), the reminder scheduling checks and the family permission checks live in `tests/api/` and run in the same Playwright
+command, using its request API against the `/api` endpoints and Supabase PostgREST.
+`api-reminders.spec.ts` also calls the reminder sender and reads the email back from the
+local Mailpit inbox. The
 same requests are kept as a Postman collection, `tests/api/remmi.postman_collection.json`,
 with `tests/api/local.postman_environment.json` for the local stack; import both into
 Postman to run them by hand for the milestone evidence.
@@ -207,6 +252,37 @@ The design tokens in `src/index.css` are contrast-checked by
 `tests/unit/theme-contrast.test.ts`; changing a colour to something that fails WCAG 1.4.3
 breaks the build rather than slipping through to an audit later. The check also covers the
 90% hover state of primary buttons.
+
+### Security checks
+
+- `zap.yml` runs the OWASP ZAP baseline (SEC-01) after each production deployment. The same
+  scan runs locally against the preview server; Vite only answers hostnames it knows, so the
+  container's host has to be allowed first:
+
+  ```bash
+  __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=host.docker.internal npm run preview -- --host 0.0.0.0
+  docker run --rm -v "$PWD:/zap/wrk" -t ghcr.io/zaproxy/zaproxy:stable \
+    zap-baseline.py -t http://host.docker.internal:4173 -r zap-baseline.html -I
+  ```
+
+- CI runs `npm audit --omit=dev --audit-level=high`, so a dependency advisory in anything that
+  ships to users fails the build. Advisories in dev tooling are reviewed by hand.
+- `npx supabase db lint --local` checks the database functions; it should report nothing.
+- SEC-02 (a script in a task note is shown as text, not run) is in `fr4-tasks.spec.ts`.
+
+### Performance (NFR-13)
+
+`nfr13-performance.spec.ts` seeds a day with 40 tasks and loads it on a simulated 20 Mbps line
+with 40 ms latency and a CPU slowed to half speed. It times navigation start to the 40th task
+on screen, checked every frame inside the page, and fails above 1.5 seconds. Locally it takes
+about 540 ms. Pages other than login and the dashboard load on first visit, so the timeline
+never waits for code it does not use.
+
+The timeline and My Tasks queries both filter by owner and use the
+`(owner_user_id, task_date, start_time)` index; with 100,000 tasks in the table and row level
+security applied they run in well under a millisecond. `lighthouse.yml` runs Lighthouse CI
+on the public pages with the budgets in `lighthouserc.json` (performance at least 90,
+accessibility at least 95, LCP under 3 seconds on Lighthouse's throttled mobile profile).
 
 ## Deployment
 
@@ -235,6 +311,27 @@ The app runs on Vercel and talks to a hosted Supabase project. Both fit the free
 
 The built-in email sender only delivers to members of the Supabase organisation and is
 rate limited. That is enough for a demo; real users need custom SMTP.
+
+4. Reminder emails go through Resend. Create an API key there, pick a long random string for
+   the sender secret, then deploy the function and give it its secrets:
+
+   ```bash
+   npx supabase functions deploy send-notifications --project-ref <project-ref>
+   npx supabase secrets set --project-ref <project-ref> \
+     RESEND_API_KEY=<resend-key> REMINDER_SENDER_SECRET=<sender-secret> \
+     APP_URL=https://<app>.vercel.app EMAIL_FROM="Remmi <onboarding@resend.dev>"
+   ```
+
+   Then tell the cron job where the function is, once, in the SQL editor:
+
+   ```sql
+   select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/send-notifications', 'reminder_sender_url');
+   select vault.create_secret('<sender-secret>', 'reminder_sender_secret');
+   ```
+
+   Until a domain is verified in Resend, `onboarding@resend.dev` can only send to the
+   address the Resend account was opened with, and the free plan stops at 100 emails a day.
+   Both are fine for a demo.
 
 ### 2. Vercel project
 

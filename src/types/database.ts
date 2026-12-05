@@ -129,6 +129,60 @@ export type Database = {
           },
         ]
       }
+      notification_queue: {
+        Row: {
+          attempts: number
+          claimed_at: string | null
+          created_at: string
+          id: string
+          last_error: string | null
+          recipient_user_id: string
+          scheduled_send_at: string
+          sent_at: string | null
+          status: string
+          task_id: string
+        }
+        Insert: {
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          recipient_user_id: string
+          scheduled_send_at: string
+          sent_at?: string | null
+          status?: string
+          task_id: string
+        }
+        Update: {
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          recipient_user_id?: string
+          scheduled_send_at?: string
+          sent_at?: string | null
+          status?: string
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_queue_recipient_user_id_fkey"
+            columns: ["recipient_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notification_queue_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: true
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           account_type: string
@@ -138,6 +192,7 @@ export type Database = {
           id: string
           last_name: string
           notification_timer_minutes: number
+          notifications_enabled: boolean
           timezone: string
           updated_at: string
         }
@@ -149,6 +204,7 @@ export type Database = {
           id: string
           last_name: string
           notification_timer_minutes?: number
+          notifications_enabled?: boolean
           timezone?: string
           updated_at?: string
         }
@@ -160,6 +216,7 @@ export type Database = {
           id?: string
           last_name?: string
           notification_timer_minutes?: number
+          notifications_enabled?: boolean
           timezone?: string
           updated_at?: string
         }
@@ -252,9 +309,32 @@ export type Database = {
     }
     Functions: {
       add_family_member: { Args: { p_email: string }; Returns: undefined }
+      claim_due_reminders: {
+        Args: { p_limit?: number }
+        Returns: {
+          claimed_at: string
+          email: string
+          end_time: string
+          first_name: string
+          id: string
+          note: string
+          start_time: string
+          task_date: string
+          title: string
+        }[]
+      }
       create_family: { Args: { p_family_name: string }; Returns: string }
       current_family_id: { Args: never; Returns: string }
+      finish_reminder: {
+        Args: { p_claimed_at: string; p_error?: string; p_id: string }
+        Returns: undefined
+      }
+      is_time_zone: { Args: { zone: string }; Returns: boolean }
       remove_family_member: { Args: { p_user_id: string }; Returns: undefined }
+      schedule_task_reminder: {
+        Args: { p_task_id: string }
+        Returns: undefined
+      }
       shares_family_with: { Args: { p_user_id: string }; Returns: boolean }
     }
     Enums: {

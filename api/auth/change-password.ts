@@ -1,6 +1,11 @@
 import { changePasswordBodySchema } from '../../src/lib/validation/auth.ts'
 import { recordAuditEvent } from '../_lib/audit.ts'
-import { defineHandler, sendValidationError, toFieldErrors } from '../_lib/handler.ts'
+import {
+  defineHandler,
+  rejectAuthOutage,
+  sendValidationError,
+  toFieldErrors,
+} from '../_lib/handler.ts'
 import { assertMethod, HttpError, readJsonBody, sendJson } from '../_lib/http.ts'
 import { buildSessionPayload } from '../_lib/profile.ts'
 import { clearRefreshCookie, getRefreshToken, setRefreshCookie } from '../_lib/session.ts'
@@ -26,6 +31,7 @@ export default defineHandler('auth/change-password', async (req, res) => {
   const supabase = createAnonClient()
   const { data, error } = await supabase.auth.refreshSession({ refresh_token: refreshToken })
   if (error || !data.session) {
+    await rejectAuthOutage(error, 'auth/change-password')
     clearRefreshCookie(res)
     throw new HttpError(401, 'Your session has expired. Please sign in again.')
   }
@@ -43,6 +49,7 @@ export default defineHandler('auth/change-password', async (req, res) => {
     password: currentPassword,
   })
   if (verifyError) {
+    await rejectAuthOutage(verifyError, 'auth/change-password')
     await recordAuditEvent({
       event: 'password_change_failure',
       severity: 'warn',
@@ -57,6 +64,7 @@ export default defineHandler('auth/change-password', async (req, res) => {
   await verifier.auth.signOut({ scope: 'local' })
 
   if (updateError) {
+    await rejectAuthOutage(updateError, 'auth/change-password')
     await recordAuditEvent({
       event: 'password_change_failure',
       severity: 'warn',

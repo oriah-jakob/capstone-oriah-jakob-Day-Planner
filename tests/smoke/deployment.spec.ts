@@ -42,6 +42,13 @@ test.describe('deployment smoke', () => {
     expect(headers['x-content-type-options']).toBe('nosniff')
     expect(headers['x-frame-options']).toBe('DENY')
     expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin')
+    expect(headers['cross-origin-opener-policy']).toBe('same-origin')
+    expect(headers['cross-origin-embedder-policy']).toBe('require-corp')
+
+    const csp = headers['content-security-policy'] ?? ''
+    for (const directive of ["script-src 'self'", "object-src 'none'", "frame-ancestors 'none'"]) {
+      expect(csp).toContain(directive)
+    }
   })
 
   test('redirects plain http to https (NFR-5)', async ({ request, baseURL }) => {

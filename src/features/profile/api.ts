@@ -5,7 +5,7 @@ export type Profile = Tables<'profiles'>
 
 export type ProfileUpdate = Pick<
   TablesUpdate<'profiles'>,
-  'first_name' | 'last_name' | 'notification_timer_minutes'
+  'first_name' | 'last_name' | 'notification_timer_minutes' | 'notifications_enabled'
 >
 
 export async function fetchProfile(userId: string): Promise<Profile> {

@@ -40,8 +40,12 @@ export function ProfileDetails({ profile }: { profile: Profile }) {
       />
       <Detail
         term="Default reminder"
-        value={formatLeadTime(profile.notification_timer_minutes)}
-        help="Change the lead time in Settings."
+        value={
+          profile.notifications_enabled
+            ? formatLeadTime(profile.notification_timer_minutes)
+            : 'Reminder emails are off'
+        }
+        help="Change the lead time or turn reminders off in Settings."
       />
     </dl>
   )
