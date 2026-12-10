@@ -183,6 +183,26 @@ status happens on the returned rows, with ties falling back to date and time. Th
 live in the URL, so a reload or a shared link shows the same list, and typing is debounced
 by 300 ms so a word becomes one request rather than one per letter.
 
+### How reminder emails are sent
+
+Each task has at most one row in `notification_queue`. Triggers on `tasks` and `profiles`
+keep it in step: the reminder is due the owner's lead time before the task starts, worked
+out in the time zone stored on their profile, so a reminder across a daylight saving change
+still lands at the right moment. Completing a task, or switching reminders off in Settings,
+cancels its reminder; reopening the task or switching them back on schedules it again. A
+task that has already started gets none.
+
+Supabase Cron checks the queue every minute and only calls the `send-notifications` Edge
+Function when something is due. The function claims due rows with `FOR UPDATE SKIP LOCKED`,
+so two runs never send the same reminder, emails each one through Resend, and records the
+result; a failed send is retried twice before it is marked failed. The function is not
+behind a user login. pg_cron calls it with a shared secret kept in Supabase Vault, and the
+database functions it uses can only be run by the service role.
+
+Locally there is no Resend key, so the function sends to the Mailpit inbox that comes with
+the Supabase stack (http://127.0.0.1:54324). `supabase/seed.sql` gives the local cron job its
+URL and secret.
+
 ### Serving the API locally
 
 Because Vite does not run Vercel functions, `plugins/api-routes.ts` mounts the same
@@ -197,8 +217,10 @@ Every end-to-end spec is named after the test case IDs in the project proposal s
 map straight onto the test plan. Accessibility checks run inside the Playwright suite via
 axe-core, covering WCAG 2.1 A/AA.
 
-The API test cases (API-01 to API-03) and the family permission checks live in `tests/api/` and run in the same Playwright
-command, using its request API against the `/api` endpoints and Supabase PostgREST. The
+The API test cases (API-01 to API-03), the reminder scheduling checks and the family permission checks live in `tests/api/` and run in the same Playwright
+command, using its request API against the `/api` endpoints and Supabase PostgREST.
+`api-reminders.spec.ts` also calls the reminder sender and reads the email back from the
+local Mailpit inbox. The
 same requests are kept as a Postman collection, `tests/api/remmi.postman_collection.json`,
 with `tests/api/local.postman_environment.json` for the local stack; import both into
 Postman to run them by hand for the milestone evidence.
@@ -235,6 +257,27 @@ The app runs on Vercel and talks to a hosted Supabase project. Both fit the free
 
 The built-in email sender only delivers to members of the Supabase organisation and is
 rate limited. That is enough for a demo; real users need custom SMTP.
+
+4. Reminder emails go through Resend. Create an API key there, pick a long random string for
+   the sender secret, then deploy the function and give it its secrets:
+
+   ```bash
+   npx supabase functions deploy send-notifications --project-ref <project-ref>
+   npx supabase secrets set --project-ref <project-ref> \
+     RESEND_API_KEY=<resend-key> REMINDER_SENDER_SECRET=<sender-secret> \
+     APP_URL=https://<app>.vercel.app EMAIL_FROM="Remmi <onboarding@resend.dev>"
+   ```
+
+   Then tell the cron job where the function is, once, in the SQL editor:
+
+   ```sql
+   select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/send-notifications', 'reminder_sender_url');
+   select vault.create_secret('<sender-secret>', 'reminder_sender_secret');
+   ```
+
+   Until a domain is verified in Resend, `onboarding@resend.dev` can only send to the
+   address the Resend account was opened with, and the free plan stops at 100 emails a day.
+   Both are fine for a demo.
 
 ### 2. Vercel project
 
