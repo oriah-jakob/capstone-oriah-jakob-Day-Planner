@@ -253,6 +253,23 @@ The design tokens in `src/index.css` are contrast-checked by
 breaks the build rather than slipping through to an audit later. The check also covers the
 90% hover state of primary buttons.
 
+### Security checks
+
+- `zap.yml` runs the OWASP ZAP baseline (SEC-01) after each production deployment. The same
+  scan runs locally against the preview server; Vite only answers hostnames it knows, so the
+  container's host has to be allowed first:
+
+  ```bash
+  __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=host.docker.internal npm run preview -- --host 0.0.0.0
+  docker run --rm -v "$PWD:/zap/wrk" -t ghcr.io/zaproxy/zaproxy:stable \
+    zap-baseline.py -t http://host.docker.internal:4173 -r zap-baseline.html -I
+  ```
+
+- CI runs `npm audit --omit=dev --audit-level=high`, so a dependency advisory in anything that
+  ships to users fails the build. Advisories in dev tooling are reviewed by hand.
+- `npx supabase db lint --local` checks the database functions; it should report nothing.
+- SEC-02 (a script in a task note is shown as text, not run) is in `fr4-tasks.spec.ts`.
+
 ### Performance (NFR-13)
 
 `nfr13-performance.spec.ts` seeds a day with 40 tasks and loads it on a simulated 20 Mbps line
