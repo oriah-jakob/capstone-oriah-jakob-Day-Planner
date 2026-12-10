@@ -21,6 +21,8 @@ blob-report/
 test-results/
 .playwright/
 /tests/e2e/.auth/
+.lighthouseci/
+lighthouse-report/
 
 # Supabase
 supabase/.branches/
