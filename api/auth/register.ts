@@ -1,6 +1,11 @@
 import { registerAccountSchema } from '../../src/lib/validation/auth.ts'
 import { recordAuditEvent } from '../_lib/audit.ts'
-import { defineHandler, sendValidationError, toFieldErrors } from '../_lib/handler.ts'
+import {
+  defineHandler,
+  rejectAuthOutage,
+  sendValidationError,
+  toFieldErrors,
+} from '../_lib/handler.ts'
 import { assertMethod, HttpError, readJsonBody, sendJson } from '../_lib/http.ts'
 import { buildSessionPayload } from '../_lib/profile.ts'
 import { setRefreshCookie } from '../_lib/session.ts'
@@ -27,6 +32,7 @@ export default defineHandler('auth/register', async (req, res) => {
   })
 
   if (error) {
+    await rejectAuthOutage(error, 'auth/register')
     await recordAuditEvent({
       event: 'register_failure',
       severity: 'warn',

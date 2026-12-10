@@ -1,5 +1,5 @@
 import { recordAuditEvent } from '../_lib/audit.ts'
-import { defineHandler } from '../_lib/handler.ts'
+import { defineHandler, rejectAuthOutage } from '../_lib/handler.ts'
 import { assertMethod, HttpError, sendJson } from '../_lib/http.ts'
 import { buildSessionPayload } from '../_lib/profile.ts'
 import { clearRefreshCookie, getRefreshToken, setRefreshCookie } from '../_lib/session.ts'
@@ -25,6 +25,7 @@ export default defineHandler('auth/refresh', async (req, res) => {
   const { data, error } = await supabase.auth.refreshSession({ refresh_token: refreshToken })
 
   if (error || !data.session) {
+    await rejectAuthOutage(error, 'auth/refresh')
     // Expired, revoked, or already rotated. Drop the cookie so the browser
     // stops retrying with a token that will never work again.
     clearRefreshCookie(res)
